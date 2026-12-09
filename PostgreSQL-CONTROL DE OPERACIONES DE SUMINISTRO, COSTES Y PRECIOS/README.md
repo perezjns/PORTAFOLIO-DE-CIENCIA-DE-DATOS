@@ -1,13 +1,25 @@
-📦 Supply Chain Operations & Financial Audit (supply_chain_ops)Proyecto de analítica operacional y auditoría financiera diseñado e implementado en PostgreSQL, orientado a detectar ineficiencias logísticas, erosión de margen bruto y riesgo de abandono (churn) en una cadena de suministro industrial B2B.🎯 Objetivos del ProyectoGarantizar la integridad referencial y calidad del dato mediante un modelo relacional normalizado con restricciones de dominio (CHECK, UNIQUE, FOREIGN KEY).Auditar el nivel de servicio logístico (OTIF) por envío y por operador de transporte, identificando entregas tardías o incompletas.Cuantificar la erosión de margen bruto por SKU, aislando el impacto económico combinado de los descuentos comerciales y las roturas/entregas parciales.Evaluar el riesgo de pérdida de clientes industriales (churn) cruzando el estado administrativo de la cuenta, la recencia de compra y la tasa histórica de incidencias operativas.🗂️ Estructura del RepositorioEl proyecto está modularizado en cinco scripts SQL secuenciales para facilitar su ejecución, mantenimiento y escalabilidad:supply_chain_ops/
-├── 01_ddl_esquema.sql            # Definición del esquema relacional, claves y restricciones
-├── 02_seed_datos.sql             # Carga de datos maestros y escenarios operativos de prueba
-├── 03_auditoria_operaciones.sql  # Auditoría OTIF por envío y rendimiento agregado por transportista
-├── 04_auditoria_margenes.sql     # Análisis financiero de ingreso/margen teórico vs. real por SKU
-├── 05_auditoria_clientes.sql     # Diagnóstico comercial, frecuencia de pedido y riesgo de churn
-└── README.md                     # Documentación principal del proyecto
-🧱 Modelo de Datos (01_ddl_esquema.sql)La base de datos supply_chain_ops consta de 5 tablas diseñadas bajo principios de tercera forma normal (3NF):plantas_origen: Centros productivos y almacenes de expedición.clientes_industriales: Cartera de clientes B2B, sector, ubicación (ciudad) y estado de actividad (activo).catalogo_productos: Maestro de referencias (sku), categoría, coste unitario y precio base de tarifa.envios: Cabecera logística con trazabilidad de fechas (fecha_pedido, fecha_entrega_estimada, fecha_entrega_real) y operador asignado (transportista).detalle_envios: Líneas de pedido por envío y producto con cantidades pedidas, entregadas y porcentaje de descuento aplicado.📊 Bloques Analíticos Implementados1. Auditoría Logística OTIF (03_auditoria_operaciones.sql)Métrica: On-Time In-Full ($\text{OTIF} = \text{A Tiempo} \land \text{Completo}$).Técnicas SQL: Uso de CTE (WITH), agregación booleana bool_and(cantidad_entregada = cantidad_pedida) para evitar falsos positivos a nivel de línea, filtrado condicional con COUNT(*) FILTER (WHERE ...) y totalización jerárquica mediante GROUP BY ROLLUP(transportista) y COALESCE.Hallazgo: El 57,14 % de los envíos cerrados cumplen OTIF (4 de 7), detectándose desviaciones de hasta +3 días acompañadas de entregas parciales.2. Auditoría de Erosión de Margen (04_auditoria_margenes.sql)Métrica: Diferencia entre margen bruto teórico (100 % pedido a precio de tarifa) y margen bruto real (unidades entregadas con descuento aplicado).Técnicas SQL: Uniones múltiples (JOIN), agregaciones ponderadas y cálculo de desviación monetaria ordenada por impacto negativo (erosion_margen_eur).Hallazgo: Se identifican los SKUs críticos donde la combinación de descuentos comerciales y faltantes de entrega provoca las mayores fugas de margen operativo.3. Riesgo de Abandono y Retención (05_auditoria_clientes.sql)Métrica: Tasa de incidencia operativa por cliente y clasificación automática del estado de salud de la cuenta.Técnicas SQL: LEFT JOIN sobre CTE preagregada para conservar clientes sin pedidos (0 envíos), protección ante división por cero con NULLIF y segmentación mediante CASE WHEN.Hallazgo: Clasificación accionable de toda la cartera en cuatro segmentos: BAJA / INACTIVO, SIN ACTIVIDAD (ONBOARDING PENDIENTE), RIESGO ALTO (INCIDENCIAS OPERATIVAS) y SALUDABLE.🚀 Cómo Ejecutar el ProyectoCrea una base de datos vacía en PostgreSQL (v14+) llamada supply_chain_ops.Ejecuta los scripts en orden numérico desde pgAdmin 4 o mediante psql:psql -U postgres -d supply_chain_ops -f 01_ddl_esquema.sql
-psql -U postgres -d supply_chain_ops -f 02_seed_datos.sql
-psql -U postgres -d supply_chain_ops -f 03_auditoria_operaciones.sql
-psql -U postgres -d supply_chain_ops -f 04_auditoria_margenes.sql
-psql -U postgres -d supply_chain_ops -f 05_auditoria_clientes.sql
-🛠️ Tecnologías UtilizadasMotor de Base de Datos: PostgreSQLEntorno de Desarrollo: pgAdmin 4Constructos SQL: CTEs (WITH), bool_and, FILTER (WHERE ...), GROUP BY ROLLUP, COALESCE, NULLIF, lógica condicional CASE.
+# 📦 Supply Chain Operations & Financial Audit (`supply_chain_ops`)
+
+Proyecto de analítica operacional y auditoría financiera diseñado e implementado en **PostgreSQL**, orientado a detectar ineficiencias logísticas, erosión de margen bruto y riesgo de abandono (*churn*) en una cadena de suministro industrial B2B.
+
+---
+
+## 🎯 Objetivos del Proyecto
+
+* **Integridad y Calidad del Dato:** Garantizar la consistencia referencial mediante un modelo relacional normalizado con restricciones de dominio (`CHECK`, `UNIQUE`, `FOREIGN KEY`).
+* **Auditoría Logística (OTIF):** Medir el cumplimiento *On-Time In-Full* por envío y por operador de transporte, aislando retrasos y entregas parciales.
+* **Auditoría Financiera (Erosión de Margen):** Cuantificar por SKU la pérdida de margen bruto derivada de descuentos comerciales y unidades no entregadas frente al escenario teórico.
+* **Auditoría Comercial (Riesgo de *Churn*):** Evaluar la salud de la cartera de clientes industriales cruzando estado administrativo, recencia de pedido y tasa de incidencias operativas.
+
+---
+
+## 📁 Estructura del Repositorio
+
+```text
+PostgreSQL-CONTROL DE OPERACIONES DE SUMINISTRO, COSTES Y PRECIOS/
+├── 01_ddl_esquema.sql              # Definición del esquema relacional, claves y restricciones
+├── 02_seed_datos.sql               # Carga de datos maestros y escenarios operativos de prueba
+├── 03_auditoria_operaciones.sql    # Auditoría OTIF por envío y rendimiento agregado por transportista
+├── 04_auditoria_margenes.sql       # Análisis financiero de erosión de margen bruto por SKU
+├── 05_auditoria_clientes.sql       # Diagnóstico comercial de riesgo de abandono (churn) por cliente
+└── README.md                       # Documentación general del proyecto
